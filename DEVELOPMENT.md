@@ -1,5 +1,62 @@
 # Development plan
 
+## Upstream sync log
+
+### Sync to v0.3.1 (2026-08-22)
+
+Merged `upstream/main` (TauricResearch/TradingAgents) into `main`, moving our
+fork baseline from v0.2.5 (fork point, 2026-06-01) to **v0.3.1** - 53 upstream
+commits, 121 files touched.
+
+**Analysis first:** our live pipeline (`scripts/fetch_*.py`, run by
+`.claude/commands/*`) imports only from `tradingagents/dataflows/`. It never
+touches `tradingagents/agents/`, `tradingagents/graph/`, or
+`tradingagents/llm_clients/` - those are only reachable via legacy `main.py`
+and `scripts/smoke_structured_output.py`, neither part of the Stage 1+
+workflow (LangGraph orchestration was replaced by Claude Code skills). Of the
+~5,284 changed lines, ~4,500 sit in that dead-for-us layer; harmless to
+inherit but not the reason to sync. The other ~700-800 lines are in
+`dataflows/` - code we actually execute - and include real fixes: stale/wrong
+OHLCV rejection, same-day OHLCV cache refresh, Yahoo news window made UTC +
+end-exclusive with future/undated news filtered, StockTwits transport-error
+handling, vendor-chain-respected + logged failures, and a new free/keyless
+FRED macro vendor.
+
+**Conflict scope verified by dry-run merge** (`git merge --no-commit`, then
+aborted) before committing to the sync: exactly 2 conflicts across all 121
+files.
+
+- `tradingagents/dataflows/symbol_utils.py` - ours (ISIN detection via
+  `is_isin`/`isin_resolver`) vs upstream's (`NoMarketDataError` moved to
+  `errors.py`, crypto quote-currency handling for USDT/USDC). Resolved by
+  keeping ISIN resolution as step 1, ahead of upstream's alias/crypto/forex
+  chain; docstring's resolution-order list updated to 5 steps.
+- `tradingagents/dataflows/reddit.py` - ours (`search_query` param for UK
+  fund-name search) vs upstream's (RSS-first rewrite, 429 backoff,
+  `crypto_base()` ticker normalization). Resolved by layering our param on
+  top of upstream's rewrite; adopted upstream's `inter_request_delay=1.0`
+  default (tuned for the new RSS-only request pattern).
+
+Also dropped `uv.lock` (upstream removed theirs as unused; ours was stale -
+`pyproject.toml`/`requirements.txt` are our actual source of truth).
+
+**Verified before merging to `main`:**
+- Full test suite: 594 passed, 2 skipped (optional `langchain-aws` not
+  installed, no `DEEPSEEK_API_KEY`), 0 failed
+- Live smoke test of the full `scripts/fetch_*.py` pipeline against AAPL,
+  VUKG.L, VUAG.L - OHLCV, fundamentals, fund profile, news, and sentiment
+  (including the VUAG.L S&P 500 proxy fix from the prior commit) all
+  resolved correctly
+- `scripts/sync_agentic_commands.py --check` - all 14 Codex skills still in
+  sync (upstream didn't touch `.claude/commands/`)
+
+Done on branch `sync/upstream-v0.3.1`, merged to `main` via a merge commit
+(not rebase - this fork isn't submitting these commits back upstream, so
+there's no benefit to rewriting our history, and a merge commit cleanly
+marks the sync point for the next one).
+
+---
+
 ## Current state (Stage 1 complete, Stage 1.8 done - 2026-06-21)
 
 ### Stage 1 progress
