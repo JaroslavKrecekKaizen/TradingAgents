@@ -64,9 +64,15 @@ class TestAssetRegistry:
             assert len(meta.search_names) >= 1, f"No search names for {t}"
             assert meta.us_proxy is not None, f"No US proxy for {t}"
 
-    def test_uk_subreddits_default(self):
-        meta = get_sentiment_meta("VUKG.L")
-        assert "UKPersonalFinance" in meta.uk_subreddits
+    def test_sp500_ucits_etfs_have_spy_proxy(self):
+        # Not portfolio holdings - added ad hoc after VUAG.L returned
+        # near-empty sentiment (see DEVELOPMENT.md, 2026-08-22).
+        tickers = ["VUAG.L", "VUSA.L", "CSPX.L", "SPXP.L", "HSPX.L", "SPY5.L"]
+        for t in tickers:
+            meta = get_sentiment_meta(t)
+            assert meta is not None, f"Missing registry entry for {t}"
+            assert meta.us_proxy == "SPY", f"Expected SPY proxy for {t}"
+            assert "S&P 500" in meta.search_names[0]
 
 
 # --- Google News RSS ---

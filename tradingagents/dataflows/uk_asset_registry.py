@@ -1,12 +1,18 @@
 """UK asset sentiment metadata registry.
 
-Maps UK portfolio holdings to the query parameters needed to fetch
-sentiment data from non-US sources. Each holding is keyed by every
-known identifier (exchange ticker, ISIN, resolved Morningstar ticker)
-so callers can look up by whichever identifier they have.
+Maps UK-listed assets to the query parameters needed to fetch sentiment
+data from non-US sources. Covers current portfolio holdings plus other
+UK-listed instruments analysed ad hoc (e.g. via `/analyse-ticker` on a
+ticker that isn't a holding) where the same LSE data-gap applies. Each
+entry is keyed by every known identifier (exchange ticker, ISIN,
+resolved Morningstar ticker) so callers can look up by whichever
+identifier they have.
 
-Holdings not in the registry get ``None``, signalling the caller to
-fall back to the default US-style sentiment pipeline.
+Assets not in the registry get ``None``, signalling the caller to fall
+back to the default US-style sentiment pipeline - which returns near-empty
+results for any `.L` ticker (see Stage 1.6 findings in DEVELOPMENT.md), so
+new instrument classes hit ad hoc should be added here rather than left to
+fall through.
 """
 
 from __future__ import annotations
@@ -194,6 +200,61 @@ _HOLDINGS: list[tuple[list[str], AssetSentimentMeta]] = [
             search_names=["Global X Uranium ETF", "URNG"],
             us_proxy="URA",
             theme_keywords=["uranium ETF", "nuclear energy"],
+        ),
+    ),
+    # --- S&P 500 UCITS ETFs (not current holdings - ad hoc analysis) ---
+    # Added 2026-08-22: VUAG.L analysis returned near-empty sentiment
+    # (StockTwits has no LSE coverage, no proxy was substituted, Google
+    # News returned zero articles) because it wasn't in this registry.
+    # Same instrument class as VUKG.L/VWRP.L - LSE-listed, no US ticker
+    # equivalent, needs a proxy. SPY is the highest-volume StockTwits
+    # symbol for this benchmark, chosen over VOO for coverage depth.
+    (
+        ["VUAG.L"],
+        AssetSentimentMeta(
+            search_names=["Vanguard S&P 500 UCITS ETF", "VUAG"],
+            us_proxy="SPY",
+            theme_keywords=["S&P 500 ETF", "US large cap index"],
+        ),
+    ),
+    (
+        ["VUSA.L"],
+        AssetSentimentMeta(
+            search_names=["Vanguard S&P 500 UCITS ETF", "VUSA"],
+            us_proxy="SPY",
+            theme_keywords=["S&P 500 ETF", "US large cap index"],
+        ),
+    ),
+    (
+        ["CSPX.L"],
+        AssetSentimentMeta(
+            search_names=["iShares Core S&P 500 UCITS ETF", "CSPX"],
+            us_proxy="SPY",
+            theme_keywords=["S&P 500 ETF", "US large cap index"],
+        ),
+    ),
+    (
+        ["SPXP.L"],
+        AssetSentimentMeta(
+            search_names=["Invesco S&P 500 UCITS ETF", "SPXP"],
+            us_proxy="SPY",
+            theme_keywords=["S&P 500 ETF", "US large cap index"],
+        ),
+    ),
+    (
+        ["HSPX.L"],
+        AssetSentimentMeta(
+            search_names=["HSBC S&P 500 UCITS ETF", "HSPX"],
+            us_proxy="SPY",
+            theme_keywords=["S&P 500 ETF", "US large cap index"],
+        ),
+    ),
+    (
+        ["SPY5.L"],
+        AssetSentimentMeta(
+            search_names=["State Street SPDR S&P 500 UCITS ETF", "SPY5"],
+            us_proxy="SPY",
+            theme_keywords=["S&P 500 ETF", "US large cap index"],
         ),
     ),
 ]

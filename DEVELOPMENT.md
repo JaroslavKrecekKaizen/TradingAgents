@@ -489,6 +489,17 @@ Run `/analyse-portfolio` or individual `/analyse-ticker` runs and compare:
 ### Future improvements (not this stage)
 
 #### Near-term (data quality, low effort)
+- [x] **S&P 500 UCITS ETF proxy mapping (2026-08-22)** - `/analyse-ticker VUAG.L`
+  (not a portfolio holding) returned near-empty sentiment: no registry entry meant
+  it fell through to the default US-style pipeline, which is a known dead end for
+  `.L` tickers (Stage 1.6). Added `VUAG.L` plus the rest of the instrument class
+  (`VUSA.L`, `CSPX.L`, `SPXP.L`, `HSPX.L`, `SPY5.L`) to `uk_asset_registry.py`,
+  all proxied to `SPY` for StockTwits coverage. Registry docstring updated to
+  clarify it also covers ad hoc (non-holding) UK-listed tickers, not just current
+  holdings - the same LSE data gap applies to anything analysed on demand.
+  Also removed a stale test (`test_uk_subreddits_default`) left over from the
+  Stage 1.8 `uk_subreddits` field removal; it was failing on `main` before this
+  fix. All 328 tests pass (329 after the new coverage, minus the removed one).
 - [ ] **Investing.com sentiment scoreboards** - structured bull/bear vote ratios
   for UK ETFs. Scrapeable HTML, no API. Most promising structured sentiment source.
   Tested viable 2026-06-14 but not implemented.
@@ -556,6 +567,72 @@ Run `/analyse-portfolio` or individual `/analyse-ticker` runs and compare:
 - Trading 212 - API is trading-only, no social data
 - ii Community / StockRepublic - best UK platform but B2B API only
 - eToro Social API - restricted access, thin UK ETF coverage
+
+---
+
+## Stage 5: Fund construction (PROPOSED - 2026-06-25)
+
+### Motivation
+
+A GBP 69,000 cash balance is to be deployed as a coherent fund through a taxable
+**General Investment Account (GIA)** - the GBP 20,000 ISA allowance for this tax year
+is already used. The current system is a strong *reasoning engine* (judges a named
+asset) but has no *discovery* (find candidates), *optimisation* (views -> weights), or
+*validation* (backtest + attribution). Those three layers are what "starting a fund"
+requires. Full research in the vault: `research/2026-06-25-fund-construction-overview.md`
+and its three linked reports.
+
+Key finding from the landscape scan: other TradingAgents-like agentic-LLM repos do **not**
+solve discovery either - almost all start from a ticker you already chose. So the answer
+is not to re-platform onto another agent framework, but to add the missing quant layers
+around our existing 14-skill engine and let it act as the per-candidate judge.
+
+### Design constraints (GIA, taxable)
+
+Tax is a first-class constraint, not a footnote:
+
+- CGT annual exempt amount is small (~GBP 3,000), so **prefer low turnover** and
+  **rebalancing bands** over calendar rebalancing.
+- Dividend allowance is small (~GBP 500); decide **accumulating vs income** units per
+  holding (accumulating still incurs taxable notional income in a GIA, which must be tracked).
+- Hold **UK reporting-status** funds only - non-reporting offshore fund gains are taxed
+  as income, not CGT. Filter for this during screening.
+- Plan **bed-and-ISA** of ~GBP 20,000/year to shrink the taxable footprint over time.
+- Backtests must include **transaction cost + CGT drag** so the reported edge is after-tax.
+
+### Proposed phases (not yet started - no code yet)
+
+- **Phase 5.0 - capital structure (non-code).** Confirmed: all GBP 69k in GIA this year.
+  Record reporting-status and acc/inc decisions per candidate as they are chosen.
+- **Phase 5.1 - discovery layer.** `scripts/fetch_candidates.py` + `/screen-universe`
+  skill wrapping OpenBB Platform and the existing justetf-scraping dependency. Filter a
+  UCITS/OEIC universe by asset class, geography, TER, liquidity, and reporting status;
+  output a ranked candidate list. This is the genuinely new capability.
+- **Phase 5.2 - optimisation layer.** `scripts/build_portfolio.py` using Riskfolio-Lib.
+  Produce target weights via HRP (robust default) and Black-Litterman (inject our
+  TradingAgents ratings as views). Apply no-trade bands. Output concrete weights, not prose.
+- **Phase 5.3 - validation layer.** QuantStats tearsheets comparing the proposed
+  allocation vs VWRP.L and a 60/40 baseline, modelling turnover + CGT drag. Wires up the
+  reflection groundwork Stage 3 wants anyway.
+- **Phase 5.4 - orchestration.** `/build-fund` skill chaining: `/screen-universe` ->
+  run existing `/analyse-ticker` on top N candidates (reuse, do not rebuild) ->
+  `build_portfolio.py` -> QuantStats validation -> proposed allocation written to the
+  vault as a decision record.
+- **Phase 5.5 - data upgrade (conditional).** Add EODHD (~GBP 17-20/mo) only if UK OEICs
+  must be in the automated screen; otherwise keep the automated path ETF-only and handle
+  OEICs manually (yfinance does not cover most UK OEICs reliably).
+
+### New dependencies (when building)
+
+`riskfolio-lib` or `pyportfolioopt`, `quantstats`, `vectorbt`, `openbb` (or its
+platform subset), plus the already-listed `justetf-scraping`. All free / open-source.
+Effort to first usable `/build-fund`: ~2-4 weeks part-time; the reasoning engine is reused.
+
+### What we explicitly will not do
+
+- Will not re-platform onto another agentic-LLM repo (Qlib RD-Agent, FinRL, ai-hedge-fund):
+  they do not solve discovery for a fund-of-funds and add heavy ML/RL machinery.
+- Will not execute real trades - GIA deployment stays simulated until explicitly authorised.
 
 ---
 
