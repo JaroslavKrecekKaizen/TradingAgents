@@ -19,6 +19,43 @@ from tradingagents.dataflows.symbol_utils import normalize_symbol, is_isin, NoMa
 from tradingagents.dataflows.stockstats_utils import yf_retry
 import yfinance as yf
 
+# yfinance's fund `equity_holdings` data (via Ticker.get_funds_data()) labels
+# these four rows "Price/Earnings", "Price/Book", "Price/Sales" and
+# "Price/Cashflow", but the raw values Yahoo returns are actually the
+# inverted yield fields (earnings/price, book/price, etc.), not the price
+# multiples the labels suggest. Confirmed 2026-08-22 against SPY, VOO,
+# VUAG.L, VWRP.L, VUKG.L, VFEG.L, VJPB.L and several OEIC ISINs: taking the
+# reciprocal of the raw value produces a plausible multiple for every fund
+# checked (e.g. VUAG.L Price/Earnings raw 0.03974 -> 25.16x, in line with
+# the S&P 500's 2026 P/E), while the raw value itself never is. This is an
+# upstream Yahoo Finance data quirk (see yfinance/scrapers/funds.py
+# `_parse_top_holdings`, which passes Yahoo's `equityHoldings.priceToEarnings`
+# etc. straight through unmodified) - not a bug in this script's field
+# selection, and not fixable by reading a different yfinance field.
+INVERTED_RATIO_METRICS = {"Price/Earnings", "Price/Book", "Price/Sales", "Price/Cashflow"}
+
+
+def format_equity_holdings_metric(metric: str, value: object) -> str:
+    """Format one `equity_holdings` row for display, inverting known yield fields.
+
+    See INVERTED_RATIO_METRICS above for why the inversion is needed.
+    """
+    if metric not in INVERTED_RATIO_METRICS:
+        return f"{metric}: {value}"
+
+    try:
+        numeric = float(value)
+    except (TypeError, ValueError):
+        return f"{metric}: {value} (non-numeric, could not invert)"
+
+    if numeric == 0:
+        return f"{metric}: N/A (yfinance returned 0)"
+
+    return (
+        f"{metric}: {1 / numeric:.2f}x "
+        f"(corrected from yfinance's inverted raw value {numeric:.5f})"
+    )
+
 
 def main():
     if len(sys.argv) < 2:
@@ -168,12 +205,17 @@ def main():
     try:
         if fd is not None and fd.equity_holdings is not None and not fd.equity_holdings.empty:
             header = f"# Portfolio Metrics for {ticker}\n"
-            header += f"# Data retrieved on: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n\n"
+            header += f"# Data retrieved on: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n"
+            header += (
+                "# Note: Price/Earnings, Price/Book, Price/Sales and Price/Cashflow are "
+                "corrected below (see INVERTED_RATIO_METRICS in this script) - yfinance "
+                "returns these as inverted yield fields, not price multiples.\n\n"
+            )
             lines = []
             for metric, row in fd.equity_holdings.iterrows():
                 value = row.iloc[0]
                 if value is not None and str(value) != "<NA>":
-                    lines.append(f"{metric}: {value}")
+                    lines.append(format_equity_holdings_metric(metric, value))
             if lines:
                 print(header + "\n".join(lines))
             else:
