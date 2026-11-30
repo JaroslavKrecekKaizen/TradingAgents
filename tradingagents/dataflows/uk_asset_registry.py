@@ -257,6 +257,33 @@ _HOLDINGS: list[tuple[list[str], AssetSentimentMeta]] = [
             theme_keywords=["S&P 500 ETF", "US large cap index"],
         ),
     ),
+    # --- US growth UCITS ETF (not a current holding - ad hoc analysis) ---
+    # Added 2026-11-29: VRGG.L analysis returned empty sentiment (StockTwits
+    # 404, no proxy, Yahoo ticker news down). IWF (iShares Russell 1000
+    # Growth) is the closest US-listed StockTwits proxy for the index.
+    (
+        ["VRGG.L"],
+        AssetSentimentMeta(
+            search_names=["Vanguard Russell 1000 US Growth UCITS ETF", "VRGG"],
+            us_proxy="IWF",
+            theme_keywords=["Russell 1000 Growth", "US growth stocks"],
+        ),
+    ),
+    # --- Global high dividend yield UCITS ETF (not a current holding) ---
+    # Added 2026-11-30: VHYG.L analysis (is a value/dividend tilt a useful
+    # offset to the tech-heavy book). No dedicated US listing exists; VYM
+    # (Vanguard High Dividend Yield) is the closest StockTwits proxy.
+    (
+        ["VHYG.L"],
+        AssetSentimentMeta(
+            search_names=[
+                "Vanguard FTSE All-World High Dividend Yield UCITS ETF",
+                "VHYG",
+            ],
+            us_proxy="VYM",
+            theme_keywords=["high dividend yield ETF", "dividend stocks"],
+        ),
+    ),
 ]
 
 _INDEX: dict[str, AssetSentimentMeta] = {}
