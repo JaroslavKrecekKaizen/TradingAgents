@@ -34,11 +34,31 @@ import yfinance as yf
 # selection, and not fixable by reading a different yfinance field.
 INVERTED_RATIO_METRICS = {"Price/Earnings", "Price/Book", "Price/Sales", "Price/Cashflow"}
 
+# Not every fund follows the yield convention. On 2026-11-30 VWRP.L and VWRL.L
+# returned P/E 0.08489, P/B 1.99822, P/S 2.8706 and P/Cashflow 0.3588 - a mix
+# of yield-like and multiple-like values - while VT, IWDA.L, VUKG.L, VFEG.L,
+# VJPB.L and others all followed the yield convention. Blindly inverting gave
+# P/B 0.50x and P/S 0.35x for an all-world equity fund, which is implausible.
+# We cannot tell from the payload which reading is right, so any inverted value
+# below these floors is reported as UNRELIABLE instead of a number. The floors
+# are deliberately loose: a diversified equity fund trading below book or
+# below 1x sales, or at under 3x earnings or cashflow, is far more likely a
+# data-convention problem than a real valuation.
+MIN_PLAUSIBLE_MULTIPLE = {
+    "Price/Earnings": 3.0,
+    "Price/Book": 1.0,
+    "Price/Sales": 1.0,
+    "Price/Cashflow": 3.0,
+}
+
+UNRELIABLE_MARKER = "UNRELIABLE"
+
 
 def format_equity_holdings_metric(metric: str, value: object) -> str:
     """Format one `equity_holdings` row for display, inverting known yield fields.
 
-    See INVERTED_RATIO_METRICS above for why the inversion is needed.
+    See INVERTED_RATIO_METRICS above for why the inversion is needed, and
+    MIN_PLAUSIBLE_MULTIPLE for when the result is flagged instead of trusted.
     """
     if metric not in INVERTED_RATIO_METRICS:
         return f"{metric}: {value}"
@@ -51,10 +71,35 @@ def format_equity_holdings_metric(metric: str, value: object) -> str:
     if numeric == 0:
         return f"{metric}: N/A (yfinance returned 0)"
 
+    multiple = 1 / numeric
+    if multiple < MIN_PLAUSIBLE_MULTIPLE[metric]:
+        return (
+            f"{metric}: {UNRELIABLE_MARKER} - raw yfinance value {numeric:.5f}. "
+            f"Read as a yield it implies {multiple:.2f}x, which is implausible for "
+            f"an equity fund; read as a multiple it would be {numeric:.2f}x. The "
+            f"convention is unclear for this fund, do not use this ratio"
+        )
+
     return (
-        f"{metric}: {1 / numeric:.2f}x "
+        f"{metric}: {multiple:.2f}x "
         f"(corrected from yfinance's inverted raw value {numeric:.5f})"
     )
+
+
+def mixed_convention_warning(lines: list[str]) -> str:
+    """Return a warning when any ratio was flagged, since the rest are suspect too.
+
+    If one of the four ratios breaks the yield convention, Yahoo's payload for
+    that fund is internally inconsistent, so the ratios that passed the floor
+    checks (for example VWRP.L's P/E) deserve low confidence as well.
+    """
+    if any(UNRELIABLE_MARKER in line for line in lines):
+        return (
+            "\nWarning: at least one ratio above breaks yfinance's usual yield "
+            "convention, so this fund's portfolio metrics are internally "
+            "inconsistent. Treat all four ratios as low confidence."
+        )
+    return ""
 
 
 def main():
@@ -209,7 +254,8 @@ def main():
             header += (
                 "# Note: Price/Earnings, Price/Book, Price/Sales and Price/Cashflow are "
                 "corrected below (see INVERTED_RATIO_METRICS in this script) - yfinance "
-                "returns these as inverted yield fields, not price multiples.\n\n"
+                "usually returns these as inverted yield fields, not price multiples. "
+                "Values that stay implausible after inversion are marked UNRELIABLE.\n\n"
             )
             lines = []
             for metric, row in fd.equity_holdings.iterrows():
@@ -217,7 +263,7 @@ def main():
                 if value is not None and str(value) != "<NA>":
                     lines.append(format_equity_holdings_metric(metric, value))
             if lines:
-                print(header + "\n".join(lines))
+                print(header + "\n".join(lines) + mixed_convention_warning(lines))
             else:
                 print(f"NO_DATA_AVAILABLE: No portfolio metrics for {ticker}")
         else:
