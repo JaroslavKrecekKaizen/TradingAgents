@@ -67,9 +67,13 @@ def test_news_lookup_normalizes_symbol(monkeypatch):
 
     monkeypatch.setattr(ynews.yf, "Ticker", FakeTicker)
     monkeypatch.setattr(ynews, "yf_retry", lambda fn: fn())
+    rss_urls = []
+    monkeypatch.setattr(ynews, "fetch_rss_articles",
+                        lambda url, timeout=10.0: rss_urls.append(url) or [])
 
     out = ynews.get_news_yfinance("XAUUSD", "2025-01-01", "2025-01-10")
 
     assert seen["symbol"] == "GC=F"   # news queried with the canonical symbol
     assert "XAUUSD" in out            # the user's ticker stays in the report
     assert "GC=F" in out              # provenance noted
+    assert "s=GC%3DF" in rss_urls[0]  # the RSS fallback uses the canonical symbol too

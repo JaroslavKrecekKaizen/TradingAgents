@@ -12,8 +12,6 @@ from __future__ import annotations
 
 import logging
 import time
-from datetime import datetime
-from typing import Optional
 
 import yfinance as yf
 
@@ -90,8 +88,8 @@ def fetch_holdings_news(
         except Exception as e:
             news = f"<news unavailable for {sym}: {e}>"
 
-        has_articles = not news.startswith("No news found") and not news.startswith("Error")
-        if has_articles:
+        # Only a real report starts with "## "; "No news found" and "<news unavailable" do not.
+        if news.startswith("## "):
             total_articles += 1
 
         blocks.append(f"--- {sym} ({h['name']}, {h['weight']}% of fund) ---")
@@ -100,7 +98,7 @@ def fetch_holdings_news(
 
     if total_articles == 0:
         blocks.append(
-            f"Note: no yfinance articles found for any of {ticker}'s top holdings."
+            f"Note: no news articles found for any of {ticker}'s top holdings."
         )
 
     return "\n".join(blocks)

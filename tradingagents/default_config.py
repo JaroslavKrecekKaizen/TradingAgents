@@ -116,14 +116,16 @@ DEFAULT_CONFIG = _apply_env_overrides({
     "news_article_limit": 20,             # max articles per ticker (ticker-news)
     "global_news_article_limit": 10,      # max articles for global/macro news
     "global_news_lookback_days": 7,       # macro news lookback window
-    # Search queries used by get_global_news for macro headlines. Extend or
-    # replace to broaden geographic / sector coverage.
-    "global_news_queries": [
-        "Federal Reserve interest rates inflation",
-        "S&P 500 earnings GDP economic outlook",
-        "geopolitical risk trade war sanctions",
-        "ECB Bank of England BOJ central bank policy",
-        "oil commodities supply chain energy",
+    # RSS feeds used by get_global_news for macro headlines (yf.Search keyword
+    # queries returned off-topic stories, see DEVELOPMENT.md). Yahoo symbol feeds
+    # cover US/UK equities, UK large caps, gold and oil; BBC Business is general.
+    # Extend or replace to broaden geographic / sector coverage.
+    "global_news_feeds": [
+        "https://feeds.finance.yahoo.com/rss/2.0/headline?s=%5EGSPC&region=GB&lang=en-GB",
+        "https://feeds.finance.yahoo.com/rss/2.0/headline?s=%5EFTSE&region=GB&lang=en-GB",
+        "https://feeds.finance.yahoo.com/rss/2.0/headline?s=GC%3DF&region=GB&lang=en-GB",
+        "https://feeds.finance.yahoo.com/rss/2.0/headline?s=CL%3DF&region=GB&lang=en-GB",
+        "https://feeds.bbci.co.uk/news/business/rss.xml",
     ],
     # Data vendor configuration
     # Category-level configuration (default for all tools in category).

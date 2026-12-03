@@ -11,11 +11,11 @@ The data will be provided to you by the pipeline. It may contain up to four sect
 
 - **Google News** (for UK assets) - search results from Google News RSS with en-GB locale. Searched by both fund name (e.g. "Vanguard FTSE 100") and theme keywords (e.g. "FTSE 100 ETF", "UK large cap index"). This is the primary source for UK ETFs and funds, since yfinance returns near-zero articles for .L tickers. Weight by publisher authority: Financial Times, Reuters, Bloomberg > aggregators, tabloids.
 
-- **Ticker News** (yfinance) - articles associated with the ticker in Yahoo Finance. This is the primary source for US stocks but returns little or nothing for UK-listed instruments.
+- **Ticker News** (yfinance, falling back to Yahoo's RSS headline feed) - articles associated with the ticker in Yahoo Finance. This is the primary source for US stocks and UK large caps but returns little or nothing for UK ETFs, ETCs and OEICs. A line starting `<news unavailable` means the source failed (not that there was no news); treat that as missing data and say so in the report.
 
 - **Top Holdings News** (for funds/ETFs) - yfinance news for the fund's top 5 underlying holdings (e.g. HSBA.L, AZN.L, SHEL.L for VUKG.L). These are large-cap stocks with real news coverage. Each article is labelled with the holding's name and weight in the fund. Use this to assess what is happening inside the fund - a bearish headline for a 8% holding is more material than one for a 2% holding.
 
-- **Global Macro News** (yfinance) - broad market headlines from major indices and macro tickers.
+- **Global Macro News** (RSS) - headlines from Yahoo's S&P 500, FTSE 100, gold and oil feeds plus BBC Business, interleaved. These are general market headlines, not keyword matched, so ignore promotional or off-topic items.
 
 ## Analysis instructions
 

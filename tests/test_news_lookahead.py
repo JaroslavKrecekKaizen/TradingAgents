@@ -70,19 +70,16 @@ def test_offset_aware_timestamp_is_converted_not_truncated():
     assert ynews._in_news_window(aware, start, end) is True
 
 
+def _rss_article(title, date_str):
+    return {"title": title, "summary": "", "publisher": "P", "link": "l",
+            "pub_date": datetime.strptime(date_str, "%Y-%m-%d").replace(tzinfo=timezone.utc)}
+
+
 @pytest.mark.unit
-def test_global_news_future_flat_article_excluded(monkeypatch):
-    # #1007: a flat, future-dated global article must not appear in a historical run.
-    future_article = {"title": "FUTURE EVENT", "publisher": "P", "link": "l",
-                      "providerPublishTime": _epoch("2025-06-01")}
-    past_article = {"title": "PAST EVENT", "publisher": "P", "link": "l",
-                    "providerPublishTime": _epoch("2025-05-05")}
-
-    class FakeSearch:
-        def __init__(self, *a, **k):
-            self.news = [future_article, past_article]
-
-    monkeypatch.setattr(ynews.yf, "Search", FakeSearch)
+def test_global_news_future_article_excluded(monkeypatch):
+    # #1007: a future-dated global article must not appear in a historical run.
+    articles = [_rss_article("FUTURE EVENT", "2025-06-01"), _rss_article("PAST EVENT", "2025-05-05")]
+    monkeypatch.setattr(ynews, "fetch_rss_articles", lambda url, timeout=10.0: articles)
     out = ynews.get_global_news_yfinance("2025-05-09", look_back_days=7, limit=10)
     assert "PAST EVENT" in out
     assert "FUTURE EVENT" not in out  # #1007
@@ -91,14 +88,8 @@ def test_global_news_future_flat_article_excluded(monkeypatch):
 @pytest.mark.unit
 def test_global_news_empty_after_filter_is_informative(monkeypatch):
     # #993: everything filtered out -> a clear message, not a blank-bodied report.
-    only_future = {"title": "FUTURE", "publisher": "P", "link": "l",
-                   "providerPublishTime": _epoch("2025-06-01")}
-
-    class FakeSearch:
-        def __init__(self, *a, **k):
-            self.news = [only_future]
-
-    monkeypatch.setattr(ynews.yf, "Search", FakeSearch)
+    articles = [_rss_article("FUTURE", "2025-06-01")]
+    monkeypatch.setattr(ynews, "fetch_rss_articles", lambda url, timeout=10.0: articles)
     out = ynews.get_global_news_yfinance("2025-05-09", look_back_days=7, limit=10)
     assert "No global news found" in out
     assert "###" not in out  # no empty article body

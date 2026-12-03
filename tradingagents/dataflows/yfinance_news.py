@@ -2,11 +2,13 @@
 
 import contextlib
 from datetime import datetime, timedelta, timezone
+from itertools import zip_longest
 
 import yfinance as yf
 from dateutil.relativedelta import relativedelta
 
 from .config import get_config
+from .rss_news import RssFetchError, fetch_rss_articles, yahoo_headline_url
 from .stockstats_utils import yf_retry
 from .symbol_utils import normalize_symbol
 
@@ -84,13 +86,41 @@ def _in_news_window(pub_date, start_dt, end_dt) -> bool:
     return end >= datetime.now(timezone.utc) - timedelta(days=1)
 
 
+def _format_article(data: dict) -> str:
+    """One article as a markdown block (title, summary, link)."""
+    block = f"### {data['title']} (source: {data['publisher']})\n"
+    if data["summary"]:
+        block += f"{data['summary']}\n"
+    if data["link"]:
+        block += f"Link: {data['link']}\n"
+    return block + "\n"
+
+
+def _describe_yfinance_error(exc: Exception) -> str:
+    """Error text for a failed yfinance news call.
+
+    yfinance reports Yahoo's retired /xhr/ncp 404 page as "YAHOO! FINANCE IS
+    CURRENTLY DOWN!", which is wrong (Yahoo is up, that route is gone) and
+    misleads an LLM reading the report, so it is replaced with the real cause.
+    """
+    text = str(exc)
+    if "CURRENTLY DOWN" in text:
+        return "ticker news endpoint unavailable (Yahoo retired /xhr/ncp in Oct 2026)"
+    return text
+
+
 def get_news_yfinance(
     ticker: str,
     start_date: str,
     end_date: str,
 ) -> str:
     """
-    Retrieve news for a specific stock ticker using yfinance.
+    Retrieve news for a specific ticker: yfinance first, Yahoo RSS as fallback.
+
+    The RSS feed is used when yfinance raises (its news endpoint was retired in
+    Oct 2026, fixed in yfinance 1.8.0) or yields nothing in the window, which
+    is the normal case for UCITS ETFs and OEICs. A failed source is reported as
+    ``<news unavailable ...>`` so it is never mistaken for article text.
 
     Args:
         ticker: Stock ticker symbol (e.g., "AAPL")
@@ -101,47 +131,49 @@ def get_news_yfinance(
         Formatted string containing news articles
     """
     article_limit = get_config()["news_article_limit"]
-    # Query Yahoo with the canonical symbol, like every other yfinance path —
+    # Query Yahoo with the canonical symbol, like every other yfinance path -
     # a raw broker/forex/crypto alias (XAUUSD, BTCUSD) otherwise silently
     # returns no news. Keep the user's ticker in the report header.
     canonical = normalize_symbol(ticker)
     resolved = "" if canonical == ticker else f" (resolved to {canonical})"
     try:
-        stock = yf.Ticker(canonical)
-        news = yf_retry(lambda: stock.get_news(count=article_limit))
-
-        if not news:
-            return f"No news found for {ticker}{resolved}"
-
-        # Parse date range for filtering
         start_dt = datetime.strptime(start_date, "%Y-%m-%d")
         end_dt = datetime.strptime(end_date, "%Y-%m-%d")
+    except ValueError as e:
+        return f"<news unavailable for {ticker}: bad date ({e})>"
 
-        news_str = ""
-        filtered_count = 0
+    errors: list[str] = []
+    succeeded = False
+    in_window: list[dict] = []
+    feed_label = ""
 
-        for article in news:
-            data = _extract_article_data(article)
-
-            # Keep only articles within the requested window (look-ahead safe).
-            if not _in_news_window(data["pub_date"], start_dt, end_dt):
-                continue
-
-            news_str += f"### {data['title']} (source: {data['publisher']})\n"
-            if data["summary"]:
-                news_str += f"{data['summary']}\n"
-            if data["link"]:
-                news_str += f"Link: {data['link']}\n"
-            news_str += "\n"
-            filtered_count += 1
-
-        if filtered_count == 0:
-            return f"No news found for {ticker}{resolved} between {start_date} and {end_date}"
-
-        return f"## {ticker}{resolved} News, from {start_date} to {end_date}:\n\n{news_str}"
-
+    try:
+        stock = yf.Ticker(canonical)
+        news = yf_retry(lambda: stock.get_news(count=article_limit))
+        succeeded = True
+        in_window = [
+            d for d in (_extract_article_data(a) for a in news or [])
+            if _in_news_window(d["pub_date"], start_dt, end_dt)
+        ]
     except Exception as e:
-        return f"Error fetching news for {ticker}: {str(e)}"
+        errors.append(f"yfinance: {_describe_yfinance_error(e)}")
+
+    if not in_window:
+        try:
+            feed = fetch_rss_articles(yahoo_headline_url(canonical))
+            succeeded = True
+            in_window = [d for d in feed if _in_news_window(d["pub_date"], start_dt, end_dt)]
+            feed_label = "Feed: Yahoo Finance RSS (yfinance returned no articles for this window)\n\n"
+        except RssFetchError as e:
+            errors.append(f"Yahoo RSS: {e}")
+
+    if not succeeded:
+        return f"<news unavailable for {ticker}{resolved}: {'; '.join(errors)}>"
+    if not in_window:
+        return f"No news found for {ticker}{resolved} between {start_date} and {end_date}"
+
+    body = "".join(_format_article(d) for d in in_window[:article_limit])
+    return f"## {ticker}{resolved} News, from {start_date} to {end_date}:\n\n{feed_label}{body}"
 
 
 def get_global_news_yfinance(
@@ -150,7 +182,13 @@ def get_global_news_yfinance(
     limit: int | None = None,
 ) -> str:
     """
-    Retrieve global/macro economic news using yfinance Search.
+    Retrieve global/macro news from the configured RSS feeds.
+
+    This used ``yf.Search`` keyword queries, which Yahoo matches against
+    entities rather than text ("Federal Reserve interest rates" returned
+    IBM quantum stories), so it now reads ``global_news_feeds`` (index and
+    commodity headline feeds plus BBC Business). Feeds are interleaved
+    round-robin so one busy feed cannot fill the limit.
 
     Args:
         curr_date: Current date in yyyy-mm-dd format
@@ -167,66 +205,42 @@ def get_global_news_yfinance(
         look_back_days = config["global_news_lookback_days"]
     if limit is None:
         limit = config["global_news_article_limit"]
-    search_queries = config["global_news_queries"]
+    feeds = config["global_news_feeds"]
 
-    all_news = []
-    seen_titles = set()
+    curr_dt = datetime.strptime(curr_date, "%Y-%m-%d")
+    start_dt = curr_dt - relativedelta(days=look_back_days)
+    start_date = start_dt.strftime("%Y-%m-%d")
 
-    try:
-        for query in search_queries:
-            search = yf_retry(lambda q=query: yf.Search(
-                query=q,
-                news_count=limit,
-                enable_fuzzy_query=True,
-            ))
+    per_feed: list[list[dict]] = []
+    failures = 0
+    for url in feeds:
+        try:
+            articles = fetch_rss_articles(url)
+        except RssFetchError:
+            failures += 1
+            continue
+        # Same look-ahead-safe window filter as ticker news (#1007).
+        per_feed.append([d for d in articles if _in_news_window(d["pub_date"], start_dt, curr_dt)])
 
-            if search.news:
-                for article in search.news:
-                    # Handle both flat and nested structures
-                    if "content" in article:
-                        data = _extract_article_data(article)
-                        title = data["title"]
-                    else:
-                        title = article.get("title", "")
+    if feeds and failures == len(feeds):
+        return "<global news unavailable: all news feeds failed>"
 
-                    # Deduplicate by title
-                    if title and title not in seen_titles:
-                        seen_titles.add(title)
-                        all_news.append(article)
-
-            if len(all_news) >= limit:
-                break
-
-        if not all_news:
-            return f"No global news found for {curr_date}"
-
-        # Calculate date range
-        curr_dt = datetime.strptime(curr_date, "%Y-%m-%d")
-        start_dt = curr_dt - relativedelta(days=look_back_days)
-        start_date = start_dt.strftime("%Y-%m-%d")
-
-        news_str = ""
-        kept = 0
-        for article in all_news[:limit]:
-            # Extract uniformly (flat + nested) and apply the same look-ahead-safe
-            # window filter, so flat articles can't leak future news (#1007).
-            data = _extract_article_data(article)
-            if not _in_news_window(data["pub_date"], start_dt, curr_dt):
+    seen_titles: set[str] = set()
+    picked: list[dict] = []
+    for round_ in zip_longest(*per_feed):
+        for data in round_:
+            if data is None or data["title"].lower() in seen_titles:
                 continue
-            news_str += f"### {data['title']} (source: {data['publisher']})\n"
-            if data["summary"]:
-                news_str += f"{data['summary']}\n"
-            if data["link"]:
-                news_str += f"Link: {data['link']}\n"
-            news_str += "\n"
-            kept += 1
+            seen_titles.add(data["title"].lower())
+            picked.append(data)
+            if len(picked) >= limit:
+                break
+        if len(picked) >= limit:
+            break
 
-        # All candidates fell outside the window -> say so rather than return an
-        # empty-bodied report (#993).
-        if kept == 0:
-            return f"No global news found between {start_date} and {curr_date}"
+    # Nothing inside the window -> say so rather than return an empty-bodied report (#993).
+    if not picked:
+        return f"No global news found between {start_date} and {curr_date}"
 
-        return f"## Global Market News, from {start_date} to {curr_date}:\n\n{news_str}"
-
-    except Exception as e:
-        return f"Error fetching global news: {str(e)}"
+    body = "".join(_format_article(d) for d in picked)
+    return f"## Global Market News, from {start_date} to {curr_date}:\n\n{body}"
