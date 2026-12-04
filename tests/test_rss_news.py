@@ -178,6 +178,37 @@ def test_both_sources_failing_is_marked_unavailable(patch_yf, patch_rss):
     assert "HTTP 503" in out
 
 
+@pytest.mark.unit
+def test_empty_result_flags_rss_failure_after_yfinance_empty(patch_yf, patch_rss):
+    """yfinance answered with nothing and the RSS fallback then failed: the
+    empty result must not read as a verified absence of news."""
+    patch_yf([])
+    patch_rss(RssFetchError("HTTP 503"))
+    out = ynews.get_news_yfinance("VWRP.L", "2026-11-26", "2026-12-03")
+    assert out.startswith("No news found for VWRP.L")  # holdings code keys off the prefix
+    assert "Yahoo RSS" in out
+    assert "HTTP 503" in out
+    assert "incomplete" in out
+
+
+@pytest.mark.unit
+def test_empty_result_flags_yfinance_failure_after_rss_empty(patch_yf, patch_rss):
+    patch_yf(RuntimeError("boom"))
+    patch_rss([])
+    out = ynews.get_news_yfinance("VWRP.L", "2026-11-26", "2026-12-03")
+    assert out.startswith("No news found for VWRP.L")
+    assert "yfinance: boom" in out
+    assert "incomplete" in out
+
+
+@pytest.mark.unit
+def test_clean_empty_result_has_no_incomplete_note(patch_yf, patch_rss):
+    patch_yf([])
+    patch_rss([])
+    out = ynews.get_news_yfinance("VWRP.L", "2026-11-26", "2026-12-03")
+    assert out == "No news found for VWRP.L between 2026-11-26 and 2026-12-03"
+
+
 # --- global news ------------------------------------------------------------
 
 
@@ -245,3 +276,62 @@ def test_holdings_news_counts_real_articles(monkeypatch):
                         lambda sym, s, e: f"## {sym} News, from {s} to {e}:\n\n### Headline\n")
     out = fund_holdings.fetch_holdings_news("VUKG.L", "2026-11-26", "2026-12-03")
     assert "no news articles found for any" not in out
+
+
+def _report(sym, *titles):
+    body = "".join(
+        ynews._format_article(
+            {"title": t, "summary": "", "publisher": "Wire", "link": "", "pub_date": None}
+        )
+        for t in titles
+    )
+    return f"## {sym} News, from 2026-11-26 to 2026-12-03:\n\n{body}"
+
+
+def _patch_holdings(monkeypatch, reports):
+    monkeypatch.setattr(fund_holdings, "_get_top_holdings", lambda t, limit=5: [
+        {"symbol": sym, "name": sym.title(), "weight": w} for sym, w in
+        (("AAPL", 4.8), ("NVDA", 4.6), ("MSFT", 3.7))[: len(reports)]
+    ])
+    monkeypatch.setattr(fund_holdings, "get_news_yfinance",
+                        lambda sym, s, e: reports[sym])
+
+
+@pytest.mark.unit
+def test_holdings_news_lists_a_shared_headline_once(monkeypatch):
+    _patch_holdings(monkeypatch, {
+        "AAPL": _report("AAPL", "Shared story", "Apple only"),
+        "NVDA": _report("NVDA", "Shared story", "Nvidia only"),
+        "MSFT": _report("MSFT", "SHARED STORY", "Microsoft only"),
+    })
+    out = fund_holdings.fetch_holdings_news("VWRP.L", "2026-11-26", "2026-12-03")
+    assert out.lower().count("### shared story") == 1
+    for title in ("Apple only", "Nvidia only", "Microsoft only"):
+        assert f"### {title}" in out
+    # The first (heaviest) holding keeps it and records the others it matched.
+    assert "Also in news for: NVDA, MSFT" in out
+    assert out.index("### Shared story") < out.index("--- NVDA")
+
+
+@pytest.mark.unit
+def test_holdings_news_notes_omitted_duplicates(monkeypatch):
+    _patch_holdings(monkeypatch, {
+        "AAPL": _report("AAPL", "One", "Two"),
+        "NVDA": _report("NVDA", "One", "Two"),
+    })
+    out = fund_holdings.fetch_holdings_news("VWRP.L", "2026-11-26", "2026-12-03")
+    nvda_section = out.split("--- NVDA")[1]
+    assert "### One" not in nvda_section
+    assert "2 headline(s) already listed under earlier holdings" in nvda_section
+    assert "no news articles found for any" not in out  # still counted as real news
+
+
+@pytest.mark.unit
+def test_holdings_news_leaves_non_report_text_untouched(monkeypatch):
+    _patch_holdings(monkeypatch, {
+        "AAPL": "No news found for AAPL between 2026-11-26 and 2026-12-03",
+        "NVDA": "<news unavailable for NVDA: HTTP 503>",
+    })
+    out = fund_holdings.fetch_holdings_news("VWRP.L", "2026-11-26", "2026-12-03")
+    assert "No news found for AAPL between" in out
+    assert "<news unavailable for NVDA: HTTP 503>" in out

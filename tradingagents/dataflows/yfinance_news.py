@@ -170,7 +170,16 @@ def get_news_yfinance(
     if not succeeded:
         return f"<news unavailable for {ticker}{resolved}: {'; '.join(errors)}>"
     if not in_window:
-        return f"No news found for {ticker}{resolved} between {start_date} and {end_date}"
+        empty = f"No news found for {ticker}{resolved} between {start_date} and {end_date}"
+        if errors:
+            # One source answered (empty) but another failed: the empty result
+            # is not proof that no news exists, so say so. The prefix stays
+            # "No news found" because callers key off it.
+            empty += (
+                "\nNote: a news source failed, so this result may be incomplete: "
+                + "; ".join(errors)
+            )
+        return empty
 
     body = "".join(_format_article(d) for d in in_window[:article_limit])
     return f"## {ticker}{resolved} News, from {start_date} to {end_date}:\n\n{feed_label}{body}"

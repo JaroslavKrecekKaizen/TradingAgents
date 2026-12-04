@@ -57,6 +57,81 @@ def _get_top_holdings(ticker: str, limit: int = 5) -> list[dict]:
         return []
 
 
+def _split_news_report(report: str) -> tuple[str, list[tuple[str, str]]] | None:
+    """Split a ticker news report into its header and article blocks.
+
+    A real report is a ``## ...`` header (plus an optional feed label) followed
+    by ``### title (source: publisher)`` blocks. Returns ``None`` for anything
+    else ("No news found", ``<news unavailable ...>``) so it is passed through
+    untouched. Each block is returned with a lower-cased title key.
+    """
+    if not report.startswith("## "):
+        return None
+    header: list[str] = []
+    blocks: list[list[str]] = []
+    for line in report.splitlines(keepends=True):
+        if line.startswith("### "):
+            blocks.append([line])
+        elif blocks:
+            blocks[-1].append(line)
+        else:
+            header.append(line)
+    parsed = []
+    for lines in blocks:
+        title = lines[0][4:].rstrip("\n").rsplit(" (source: ", 1)[0]
+        parsed.append((title.strip().lower(), "".join(lines).rstrip("\n")))
+    return "".join(header), parsed
+
+
+def _dedupe_holdings_reports(reports: list[tuple[str, str]]) -> list[str]:
+    """Show each headline once across holdings, under the heaviest holding.
+
+    Yahoo tags the same story to several tickers, so the top holdings' feeds
+    overlap heavily. ``reports`` is ``[(symbol, news_text)]`` in weight order.
+    A repeated headline is dropped from later holdings; the surviving copy
+    records which other holdings it also appeared under (a story that hits
+    several holdings is itself a signal), and each later section says how many
+    headlines were omitted.
+    """
+    parsed = [(sym, _split_news_report(text)) for sym, text in reports]
+
+    covered_by: dict[str, list[str]] = {}
+    for sym, split in parsed:
+        if split is None:
+            continue
+        for key, _ in split[1]:
+            syms = covered_by.setdefault(key, [])
+            if sym not in syms:
+                syms.append(sym)
+
+    shown: set[str] = set()
+    out: list[str] = []
+    for (sym, text), (_, split) in zip(reports, parsed, strict=True):
+        if split is None:
+            out.append(text)
+            continue
+        header, blocks = split
+        kept: list[str] = []
+        omitted = 0
+        for key, block in blocks:
+            if key in shown:
+                omitted += 1
+                continue
+            shown.add(key)
+            others = covered_by[key][1:]
+            if others:
+                block += f"\nAlso in news for: {', '.join(others)}"
+            kept.append(block + "\n\n")
+        section = header + "".join(kept)
+        if omitted:
+            section += (
+                f"Note: {omitted} headline(s) already listed under earlier holdings "
+                "omitted here.\n"
+            )
+        out.append(section)
+    return out
+
+
 def fetch_holdings_news(
     ticker: str,
     start_date: str,
@@ -81,6 +156,7 @@ def fetch_holdings_news(
     ]
 
     total_articles = 0
+    fetched: list[tuple[str, str]] = []
     for h in holdings:
         sym = h["symbol"]
         try:
@@ -91,8 +167,10 @@ def fetch_holdings_news(
         # Only a real report starts with "## "; "No news found" and "<news unavailable" do not.
         if news.startswith("## "):
             total_articles += 1
+        fetched.append((sym, news))
 
-        blocks.append(f"--- {sym} ({h['name']}, {h['weight']}% of fund) ---")
+    for h, news in zip(holdings, _dedupe_holdings_reports(fetched), strict=True):
+        blocks.append(f"--- {h['symbol']} ({h['name']}, {h['weight']}% of fund) ---")
         blocks.append(news)
         blocks.append("")
 
