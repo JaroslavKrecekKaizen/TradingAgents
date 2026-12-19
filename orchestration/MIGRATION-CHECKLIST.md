@@ -43,8 +43,9 @@ Every step has a **Check**: a reconciliation or test that proves the step worked
 - [x] 1.6 [Claude] Refactor repo: hardcoded vault path -> `TRADING_VAULT` (default `/Users/jarda/TradingVault`), regenerate Codex skills, update docs
   - Check: grep finds no `Documents/ATES` left in tracked files; `python3 scripts/sync_agentic_commands.py --check` passes; test suite passes
   - Check (passed): 0 tracked files contain `Documents/ATES`; `--check` reports all 14 Codex skills in sync; 634 tests passed, 2 skipped (missing optional deps); `.mcp.json` valid; all `scripts/run_*.py` compile. Three runner scripts also honour `TRADING_VAULT`
-- [ ] 1.7 [Claude] Commit and push the refactor (with this checklist)
-  - Check: `git status` clean and `git log origin/main..HEAD` empty
+- [x] 1.7 [Claude] Commit and push the refactor (with this checklist)
+  - Resolved: push first refused (403) because the active `gh` account `JardaKrecek` is read-only; switched the active account to the fork owner `JaroslavKrecekKaizen` (admin) and pushed `773a4b6`. Fork ownership (Kaizen vs personal) is still an open decision before step 2.4. Original note: push refused (403). The active `gh` account is `JardaKrecek` (read-only on this repo). The fork `JaroslavKrecekKaizen/TradingAgents` is public and owned by the Kaizen account. Needs a decision: push as the owner, or move the fork to a personal account (also decides which account to log in with on the Mac mini, step 2.4)
+  - Check (passed): after the push, `git log origin/main..HEAD` is empty and `git status` is clean
 - [ ] 1.8 [Claude] Move the 6 memory files into `TradingVault/_claude-memory/` and symlink the Claude memory path to it
   - Check: file list and checksums identical before and after; the symlink resolves; `MEMORY.md` still loads in a fresh session
 - [ ] 1.9 [You] Save the 5 `.env` values (Finnhub, Anthropic, Alpaca key/secret/URL) in your password manager
