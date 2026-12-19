@@ -24,7 +24,7 @@ Obsidian vault. Resolve the supplied ticker or ISIN to its canonical Yahoo
 symbol before creating the run directory, then use:
 
 ```
-/Users/jarda/Documents/ATES/10-projects/trading-system/runs/YYYY-MM-DD/TICKER/
+/Users/jarda/TradingVault/runs/YYYY-MM-DD/TICKER/
 ```
 
 Create `artifacts/` inside that directory before spawning the first analyst.
@@ -223,7 +223,7 @@ pipeline_status: complete
 agent_stage_count: 17
 bull_bear_rounds: 2
 risk_debate_rounds: 2
-run_manifest: /Users/jarda/Documents/ATES/10-projects/trading-system/runs/YYYY-MM-DD/TICKER/run_manifest.json
+run_manifest: /Users/jarda/TradingVault/runs/YYYY-MM-DD/TICKER/run_manifest.json
 ```
 
 ### Step 9: Build and validate the completed run manifest
@@ -270,7 +270,7 @@ Only after the validator exits successfully, copy the validated
 the published decision retains its completed-manifest reference and the four
 pipeline completion fields.
 
-Path: `/Users/jarda/Documents/ATES/10-projects/trading-system/decisions/YYYY-MM-DD-TICKER.md`
+Path: `/Users/jarda/TradingVault/decisions/YYYY-MM-DD-TICKER.md`
 
 Always write to the vault, never to the repo. The `decisions/` directory already exists in the vault.
 

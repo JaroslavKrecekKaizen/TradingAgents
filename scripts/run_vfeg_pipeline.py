@@ -10,7 +10,7 @@ from pathlib import Path
 TICKER = "PHGP.L"
 DATE = "2026-08-26"
 REPO = Path("/Users/jarda/Repositories/trading-system")
-RUN = Path("/Users/jarda/Documents/ATES/10-projects/trading-system/runs") / DATE / TICKER
+RUN = Path("/Users/jarda/TradingVault/runs") / DATE / TICKER
 ARTIFACTS = RUN / "artifacts"
 SKILLS = REPO / ".agents" / "skills"
 ROLE_FILES = {

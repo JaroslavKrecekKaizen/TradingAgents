@@ -7,7 +7,7 @@ import subprocess
 from pathlib import Path
 
 REPO = Path('/Users/jarda/Repositories/trading-system')
-RUN = Path('/Users/jarda/Documents/ATES/10-projects/trading-system/runs/2026-09-01/VUKG.L')
+RUN = Path('/Users/jarda/TradingVault/runs/2026-09-01/VUKG.L')
 ARTIFACTS = RUN / 'artifacts'
 DATE = '2026-09-01'
 TICKER = 'VUKG.L'
@@ -60,7 +60,7 @@ def prompt_for(stage: str) -> str:
 def run_agent(stage: str) -> tuple[str, str]:
     out = Path('/private/tmp') / f'vukg_codex_{stage}.txt'
     env = os.environ.copy(); env['CODEX_HOME'] = str(CODEX_HOME)
-    p = subprocess.run(['codex', 'exec', '--json', '--ephemeral', '-s', 'read-only', '--add-dir', '/Users/jarda/Documents/ATES', '--add-dir', '/private/tmp', '-C', str(REPO), '-o', str(out), prompt_for(stage)],
+    p = subprocess.run(['codex', 'exec', '--json', '--ephemeral', '-s', 'read-only', '--add-dir', '/Users/jarda/TradingVault', '--add-dir', '/private/tmp', '-C', str(REPO), '-o', str(out), prompt_for(stage)],
                        cwd=REPO, env=env, text=True, capture_output=True, timeout=900)
     if p.returncode != 0: raise RuntimeError(f'{stage}: codex exit {p.returncode}: {p.stdout[-2000:]} {p.stderr[-2000:]}')
     agent_id = ''

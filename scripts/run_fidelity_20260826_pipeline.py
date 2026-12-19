@@ -3,7 +3,7 @@ from pathlib import Path
 import concurrent.futures, json, os, subprocess
 
 TICKER='0P00012CU7.L'; DATE='2026-08-26'; REPO=Path('/Users/jarda/Repositories/trading-system')
-RUN=Path('/Users/jarda/Documents/ATES/10-projects/trading-system/runs')/DATE/TICKER; ARTIFACTS=RUN/'artifacts'; SKILLS=REPO/'.agents/skills'
+RUN=Path('/Users/jarda/TradingVault/runs')/DATE/TICKER; ARTIFACTS=RUN/'artifacts'; SKILLS=REPO/'.agents/skills'
 ROLE_FILES={s:f'source-command-{f}/SKILL.md' for s,f in [('market_analyst','market-analyst'),('sentiment_analyst','sentiment-analyst'),('news_analyst','news-analyst'),('fundamentals_analyst','fundamentals-analyst'),('bull_round_1','bull-researcher'),('bear_round_1','bear-researcher'),('bull_round_2','bull-researcher'),('bear_round_2','bear-researcher'),('research_manager','research-manager'),('trader','trader'),('risk_aggressive_round_1','risk-aggressive'),('risk_conservative_round_1','risk-conservative'),('risk_neutral_round_1','risk-neutral'),('risk_aggressive_round_2','risk-aggressive'),('risk_conservative_round_2','risk-conservative'),('risk_neutral_round_2','risk-neutral'),('portfolio_manager','portfolio-manager')]}
 ORDER=list(ROLE_FILES)
 def call(stage, context, model='sonnet'):

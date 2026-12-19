@@ -18,7 +18,7 @@ Optional argument: date (defaults to today). Example:
 
 ### Step 1: Read portfolio
 
-Read all holding notes from the Obsidian vault portfolio folder at `/Users/jarda/Documents/ATES/10-projects/trading-system/portfolio/`. Each note has YAML frontmatter with `type: holding`, `account`, `ticker`, `isin`, and valuation fields.
+Read all holding notes from the Obsidian vault portfolio folder at `/Users/jarda/TradingVault/portfolio/`. Each note has YAML frontmatter with `type: holding`, `account`, `ticker`, `isin`, and valuation fields.
 
 All holdings are now analysable. For holdings with a `ticker` field, pass the ticker to `/analyse-ticker`. For holdings without a ticker but with an `isin` field, pass the ISIN instead - the pipeline auto-resolves ISINs to Yahoo Finance tickers.
 
@@ -84,7 +84,7 @@ Combine both accounts into a single view:
 
 Write the portfolio analysis to the Obsidian vault. Always write directly to the vault path, never to the repo:
 
-Path: `/Users/jarda/Documents/ATES/10-projects/trading-system/decisions/YYYY-MM-DD-PORTFOLIO.md`
+Path: `/Users/jarda/TradingVault/decisions/YYYY-MM-DD-PORTFOLIO.md`
 
 ### Step 6: Report to user
 

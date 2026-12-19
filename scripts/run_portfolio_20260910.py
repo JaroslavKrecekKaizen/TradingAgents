@@ -10,7 +10,7 @@ from pathlib import Path
 
 DATE = "2026-09-10"
 REPO = Path("/Users/jarda/Repositories/trading-system")
-VAULT = Path("/Users/jarda/Documents/ATES/10-projects/trading-system")
+VAULT = Path(os.environ.get("TRADING_VAULT", "/Users/jarda/TradingVault"))
 PORTFOLIO = VAULT / "portfolio"
 RUNS = VAULT / "runs" / DATE
 DECISIONS = VAULT / "decisions"

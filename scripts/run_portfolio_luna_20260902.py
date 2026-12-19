@@ -11,7 +11,7 @@ from pathlib import Path
 
 DATE = os.environ.get("PORTFOLIO_ANALYSIS_DATE", "2026-09-02")
 REPO = Path("/Users/jarda/Repositories/trading-system")
-VAULT = Path("/Users/jarda/Documents/ATES/10-projects/trading-system")
+VAULT = Path(os.environ.get("TRADING_VAULT", "/Users/jarda/TradingVault"))
 RUNS = VAULT / "runs" / DATE
 DECISIONS = VAULT / "decisions"
 PORTFOLIO = VAULT / "portfolio"

@@ -60,11 +60,15 @@ trading-system/                  # Root = forked TradingAgents repo
 
 ## Obsidian vault structure
 
-The Obsidian vault lives at `/Users/jarda/Documents/ATES`. All knowledge, logs, and
-human-readable output live there. The trading-system subtree:
+The trading vault is its own Obsidian vault at `/Users/jarda/TradingVault` (a symlink
+to a folder in iCloud Drive, so it syncs between the Mac mini and the MacBook Air). It is
+separate from the work (ATES) vault. All knowledge, logs, and human-readable output live
+there. Scripts can override the location with the `TRADING_VAULT` environment variable.
+Only one machine works at a time - see `orchestration/MIGRATION-CHECKLIST.md` and
+`orchestration/AGENTIC-COLLABORATION.md` for the handoff routine.
 
 ```
-/Users/jarda/Documents/ATES/10-projects/trading-system/
+/Users/jarda/TradingVault/
   portfolio/                     # One note per holding (YAML frontmatter) + Dashboard
   decisions/                     # Structured decision records (YYYY-MM-DD-TICKER.md)
   reflections/                   # Post-hoc outcome analysis, lessons learned
@@ -72,6 +76,10 @@ human-readable output live there. The trading-system subtree:
   books/                         # Trading theory book summaries
   papers/                        # Research paper notes
   performance/                   # QuantStats reports, weekly/monthly metrics
+  research/                      # Research notes
+  specs/                         # Design specs
+  runs/                          # Per-run artifacts and manifests (YYYY-MM-DD/TICKER)
+  _claude-memory/                # Claude Code memory, symlinked from ~/.claude (step 1.8)
 ```
 
 ## Codex skill sync
@@ -92,7 +100,7 @@ See `orchestration/AGENTIC-COLLABORATION.md` for the full collaboration contract
 ### Decision log format
 
 Each decision is a markdown file saved to the Obsidian vault:
-`/Users/jarda/Documents/ATES/10-projects/trading-system/decisions/YYYY-MM-DD-TICKER.md`
+`/Users/jarda/TradingVault/decisions/YYYY-MM-DD-TICKER.md`
 
 ```markdown
 # Decision: TICKER - ACTION

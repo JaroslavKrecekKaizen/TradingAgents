@@ -3,7 +3,7 @@ args = [
     "-y",
     "@modelcontextprotocol/server-filesystem",
     ".",
-    "/Users/jarda/Documents/ATES/10-projects/trading-system",
+    "/Users/jarda/TradingVault",
 ]
 command = "npx"
 

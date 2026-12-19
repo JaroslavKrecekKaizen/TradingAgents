@@ -10,7 +10,7 @@ from pathlib import Path
 
 TICKER = "VUKG.L"
 DATE = "2026-08-26"
-RUN = Path("/Users/jarda/Documents/ATES/10-projects/trading-system/runs") / DATE / TICKER
+RUN = Path("/Users/jarda/TradingVault/runs") / DATE / TICKER
 ARTIFACTS = RUN / "artifacts"
 REPO = Path("/Users/jarda/Repositories/trading-system")
 SKILLS = REPO / ".agents" / "skills"
