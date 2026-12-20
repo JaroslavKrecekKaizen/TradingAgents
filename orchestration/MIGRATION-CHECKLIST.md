@@ -53,8 +53,11 @@ Every step has a **Check**: a reconciliation or test that proves the step worked
 - [x] 1.10 [Claude] Verify end to end on this Mac: `--check`, tests, one `/analyse-ticker` run writing into the new vault
   - Check: a new decision file exists in `TradingVault/decisions/`, none was written under the old ATES path, run manifest path points at the new vault
   - Check (passed, run by you in a separate chat): decisions went 213 -> 214 in `TradingVault`, ATES stayed at 213; new `2026-12-20-VWRP.L.md` (Hold, 17 stages, complete); run folder `runs/2026-12-20/VWRP.L/` has 17 artifacts, `data/` and `run_manifest.json`; `run_manifest:` and the manifest point at `/Users/jarda/TradingVault/...`; 0 old paths in the new run; no `2026-12-20` run folder in ATES. Memory check from the 1.8 leftover also passed (fresh chat listed all 5 entries)
-- [ ] 1.11 [You] Confirm the vault has finished uploading to iCloud (no cloud-upload icons in Finder)
+- [x] 1.11 [You] Confirm the vault has finished uploading to iCloud (no cloud-upload icons in Finder)
   - Check: Claude runs `brctl status`-style or Finder-based check where permitted; you confirm no pending upload icon; on the Mini (step 2.12) the same file count must appear
+  - Check (passed): you confirmed in Finder that `TradingVault` finished uploading (no pending icons). Reference count for the Mini: 2626 files via `find ~/TradingVault -type f | wc -l` (a handful more or less is fine)
+- [ ] 1.12 [You + Claude] Move the repo to a personal GitHub account (decision pending: public fork vs private copy; which account)
+  - Check: new remote has the same commit hash on `main` as local, same branches and tags (`git ls-remote` compared), `origin` points at the personal repo, `upstream` still points at TauricResearch, a test push works
 
 ## Phase 2: Mac mini (executor)
 
@@ -68,7 +71,7 @@ Every step has a **Check**: a reconciliation or test that proves the step worked
   - Check: `gh auth status` shows the right GitHub account; Claude Code shows the personal plan
 - [ ] 2.5 [You] Clone the repo to `/Users/jarda/Repositories/trading-system` (same path, same username)
   - Check: `git log -1` hash matches the MacBook's HEAD
-- [ ] 2.6 [You] Recreate `.env` from the password manager
+- [ ] 2.6 [You] Recreate `.env` from the password manager (decision deferred to here: reuse the Alpaca paper keys or create fresh ones)
   - Check: variable names match the MacBook list (names only); file mode 600
 - [ ] 2.7 [You] Build the env: `uv venv` and install requirements
   - Check: `.venv/bin/python -c "import tradingagents"` works; `--check` and the test suite pass
