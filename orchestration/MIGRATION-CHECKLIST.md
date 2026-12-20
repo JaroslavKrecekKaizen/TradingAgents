@@ -56,7 +56,10 @@ Every step has a **Check**: a reconciliation or test that proves the step worked
 - [x] 1.11 [You] Confirm the vault has finished uploading to iCloud (no cloud-upload icons in Finder)
   - Check: Claude runs `brctl status`-style or Finder-based check where permitted; you confirm no pending upload icon; on the Mini (step 2.12) the same file count must appear
   - Check (passed): you confirmed in Finder that `TradingVault` finished uploading (no pending icons). Reference count for the Mini: 2626 files via `find ~/TradingVault -type f | wc -l` (a handful more or less is fine)
-- [ ] 1.12 [You + Claude] Move the repo to a personal GitHub account (decision pending: public fork vs private copy; which account)
+- [ ] 1.12 [You + Claude] Move the repo to a personal GitHub account. Decided: private copy (not a GitHub fork) in account `JardaKrecek`, repo name `trading-system`; keep `upstream` remote pointing at TauricResearch
+  - 1.12a [You] Create the empty private repo `JardaKrecek/trading-system` on github.com (no README, no .gitignore, no licence)
+  - 1.12b [Claude] Push all 3 branches and 10 tags, repoint `origin`, keep the old Kaizen remote under another name until verified
+  - 1.12c [Claude] Verify, then later (4.2) archive or delete the old public fork `JaroslavKrecekKaizen/TradingAgents` because it exposes holdings in `CLAUDE.md`
   - Check: new remote has the same commit hash on `main` as local, same branches and tags (`git ls-remote` compared), `origin` points at the personal repo, `upstream` still points at TauricResearch, a test push works
 
 ## Phase 2: Mac mini (executor)
