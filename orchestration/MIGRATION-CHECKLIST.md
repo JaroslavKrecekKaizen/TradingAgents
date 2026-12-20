@@ -48,8 +48,8 @@ Every step has a **Check**: a reconciliation or test that proves the step worked
   - Check (passed): after the push, `git log origin/main..HEAD` is empty and `git status` is clean
 - [x] 1.8 [Claude] Move the 6 memory files into `TradingVault/_claude-memory/` and symlink the Claude memory path to it
   - Check (passed): 6 files, SHA-256 identical in source, vault copy and when read through the new symlink. Backup of the old folder kept at `~/.claude/projects/-Users-jarda-Repositories-trading-system/memory.pre-vault-backup` (delete at step 4.2). Still to confirm: a fresh session lists the 5 memory entries (will be seen at the start of the next session)
-- [ ] 1.9 [You] Save the 5 `.env` values (Finnhub, Anthropic, Alpaca key/secret/URL) in your password manager
-  - Check: Claude compares the 8 variable names in `.env` against the list you stored (names only, never values)
+- [x] 1.9 [You] Save the 5 `.env` values (Finnhub, Anthropic, Alpaca key/secret/URL) in your password manager
+  - Check (passed, with a limit): you confirmed the note is saved; `.env` has exactly 8 variable names (FINNHUB_API_KEY, ANTHROPIC_API_KEY, ALPACA_API_KEY, ALPACA_SECRET_KEY, ALPACA_BASE_URL, TRADINGAGENTS_LLM_PROVIDER, TRADINGAGENTS_DEEP_THINK_LLM, TRADINGAGENTS_QUICK_THINK_LLM); clipboard verified clear of secrets. Claude cannot see inside the password manager, so on the Mini (step 2.6) the same 8 names must appear. `.env` permissions tightened from 644 to 600
 - [ ] 1.10 [Claude] Verify end to end on this Mac: `--check`, tests, one `/analyse-ticker` run writing into the new vault
   - Check: a new decision file exists in `TradingVault/decisions/`, none was written under the old ATES path, run manifest path points at the new vault
 - [ ] 1.11 [You] Confirm the vault has finished uploading to iCloud (no cloud-upload icons in Finder)
